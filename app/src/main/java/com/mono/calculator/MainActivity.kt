@@ -208,29 +208,67 @@ class MainActivity : Activity() {
     private inner class DotDisplay(context: Context) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private var value = "0"
-        private val offscreen = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.create("monospace", Typeface.BOLD); textAlign = Paint.Align.RIGHT }
+
+        private val glyphs = mapOf(
+            '0' to listOf("01110","10001","10011","10101","11001","10001","01110"),
+            '1' to listOf("00100","01100","00100","00100","00100","00100","01110"),
+            '2' to listOf("01110","10001","00001","00010","00100","01000","11111"),
+            '3' to listOf("11110","00001","00001","01110","00001","00001","11110"),
+            '4' to listOf("00010","00110","01010","10010","11111","00010","00010"),
+            '5' to listOf("11111","10000","10000","11110","00001","00001","11110"),
+            '6' to listOf("01110","10000","10000","11110","10001","10001","01110"),
+            '7' to listOf("11111","00001","00010","00100","01000","01000","01000"),
+            '8' to listOf("01110","10001","10001","01110","10001","10001","01110"),
+            '9' to listOf("01110","10001","10001","01111","00001","00001","01110"),
+            ',' to listOf("00000","00000","00000","00000","00000","00110","00100"),
+            '−' to listOf("00000","00000","00000","11111","00000","00000","00000"),
+            '.' to listOf("00000","00000","00000","00000","00000","00110","00110")
+        )
+
         fun setValue(v: String) { value = v; invalidate() }
+
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            val w = width.toFloat(); val h = height.toFloat()
-            val size = minOf(70f, h * .72f)
-            offscreen.textSize = size
-            val bitmap = Bitmap.createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-            val c = Canvas(bitmap)
-            c.drawText(value, w - dp(2), h * .72f, offscreen)
-            val pixels = IntArray(width * height)
-            bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
             val step = dp(9).coerceAtLeast(6)
-            val radius = dp(2.7f)
-            for (y in step / 2 until height step step) {
-                for (x in step / 2 until width step step) {
-                    val alpha = Color.alpha(pixels[y * width + x])
-                    paint.color = if (alpha > 45) Color.WHITE else 0xff171717.toInt()
-                    canvas.drawCircle(x.toFloat(), y.toFloat(), if (alpha > 45) radius else dp(1.7f), paint)
+            val dotRadius = dp(2.5f)
+            val dimRadius = dp(1.7f)
+            val columns = (width / step).coerceAtLeast(1)
+            val rows = (height / step).coerceAtLeast(1)
+            val startGridX = (width - (columns - 1) * step) / 2f
+            val startGridY = (height - (rows - 1) * step) / 2f
+
+            // Subtle full dot field, matching the reference display.
+            paint.color = 0xff171717.toInt()
+            for (row in 0 until rows) {
+                for (col in 0 until columns) {
+                    canvas.drawCircle(startGridX + col * step, startGridY + row * step, dimRadius, paint)
                 }
             }
-            bitmap.recycle()
+
+            val chars = value.takeLast(12)
+            val charWidth = 5
+            val gap = 1
+            val totalCols = (chars.length * (charWidth + gap) - gap).coerceAtLeast(1)
+            val totalWidth = totalCols * step
+            val left = (width - dp(5) - totalWidth).coerceAtLeast(0)
+            // Place the bright answer low in the panel, at the position shown in the reference.
+            val top = (height * 0.70f - 3.5f * step).coerceIn(0f, (height - 7 * step).coerceAtLeast(0f))
+
+            chars.forEachIndexed { index, ch ->
+                val pattern = glyphs[ch] ?: glyphs['0']!!
+                for (r in 0 until 7) {
+                    for (c in 0 until 5) {
+                        if (pattern[r][c] == '1') {
+                            val x = left + (index * (charWidth + gap) + c) * step + step / 2f
+                            val y = top + r * step + step / 2f
+                            paint.color = Color.WHITE
+                            canvas.drawCircle(x, y, dotRadius, paint)
+                        }
+                    }
+                }
+            }
         }
+
         private fun dp(v: Float) = v * resources.displayMetrics.density
         private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     }
