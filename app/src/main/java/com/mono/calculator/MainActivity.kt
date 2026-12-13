@@ -252,7 +252,7 @@ class MainActivity : Activity() {
             val totalWidth = totalCols * step
             val left = (width - dp(5) - totalWidth).coerceAtLeast(0)
             // Place the bright answer low in the panel, at the position shown in the reference.
-            val top = (height * 0.70f - 3.5f * step).coerceIn(0f, (height - 7 * step).coerceAtLeast(0f))
+            val top = (height.toFloat() * 0.70f - 3.5f * step.toFloat()).coerceIn(0f, (height - 7 * step).coerceAtLeast(0).toFloat())
 
             chars.forEachIndexed { index, ch ->
                 val pattern = glyphs[ch] ?: glyphs['0']!!
