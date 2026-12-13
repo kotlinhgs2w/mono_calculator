@@ -50,10 +50,10 @@ class MainActivity : Activity() {
         header.addView(logo, LinearLayout.LayoutParams(dp(42), dp(42)))
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0) }
         brand.addView(TextView(this).apply { text = "MONO"; textSize = 14f; letterSpacing = .22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
-        brand.addView(TextView(this).apply { text = "CALCULATOR"; textSize = 9f; letterSpacing = .18f; setTextColor(0xff777777) })
+        brand.addView(TextView(this).apply { text = "CALCULATOR"; textSize = 9f; letterSpacing = .18f; setTextColor(0xff777777.toInt()) })
         header.addView(brand)
         header.addView(TextView(this).apply {
-            text = "●  READY"; textSize = 9f; letterSpacing = .12f; setTextColor(0xff999999); gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
+            text = "●  READY"; textSize = 9f; letterSpacing = .12f; setTextColor(0xff999999.toInt()); gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
         }, LinearLayout.LayoutParams(0, dp(40), 1f))
         root.addView(header, LinearLayout.LayoutParams(-1, dp(50)))
 
@@ -66,10 +66,10 @@ class MainActivity : Activity() {
             background = outline(0xffeeeeee.toInt(), 25)
         }
         inner.addView(TextView(this).apply {
-            text = "⠿   В Ы Р А Ж Е Н И Е"; textSize = 10f; letterSpacing = .08f; setTextColor(0xff777777)
+            text = "⠿   В Ы Р А Ж Е Н И Е"; textSize = 10f; letterSpacing = .08f; setTextColor(0xff777777.toInt())
         })
         exprView = TextView(this).apply {
-            textSize = 17f; typeface = Typeface.MONOSPACE; setTextColor(0xff999999)
+            textSize = 17f; typeface = Typeface.MONOSPACE; setTextColor(0xff999999.toInt())
             gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL; maxLines = 1
         }
         inner.addView(exprView, LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(15) })
@@ -77,7 +77,7 @@ class MainActivity : Activity() {
         inner.addView(display, LinearLayout.LayoutParams(-1, 0, 1f))
         inner.addView(TextView(this).apply {
             text = "MONO / 01                                                    DEG"
-            textSize = 8f; letterSpacing = .08f; setTextColor(0xff555555)
+            textSize = 8f; letterSpacing = .08f; setTextColor(0xff555555.toInt())
         })
         outer.addView(inner, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(outer, LinearLayout.LayoutParams(-1, 0, 1.08f).apply {
@@ -104,7 +104,7 @@ class MainActivity : Activity() {
         root.addView(grid, LinearLayout.LayoutParams(-1, 0, 2.15f))
         root.addView(TextView(this).apply {
             text = "DESIGNED IN MONOCHROME                                  V 1.0"
-            textSize = 8f; letterSpacing = .08f; setTextColor(0xff555555); gravity = Gravity.CENTER
+            textSize = 8f; letterSpacing = .08f; setTextColor(0xff555555.toInt()); gravity = Gravity.CENTER
             setPadding(0, dp(10), 0, 0)
         })
         setContentView(root)
@@ -142,7 +142,7 @@ class MainActivity : Activity() {
         justSolved = false
     }
     private fun toggleSign() {
-        if (input.isEmpty()) { input = "-"; return }
+        if (input.isEmpty()) { input = "−"; return }
         val start = input.indexOfLast { it in "+−×÷" } + 1
         val part = input.substring(start)
         input = if (part.startsWith("−")) input.removeRange(start, start + 1)
