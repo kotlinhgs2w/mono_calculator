@@ -7,6 +7,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.*
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.Drawable
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -132,7 +134,7 @@ class MainActivity : Activity() {
     }
     private fun appendOperator(op: String) {
         if (input.isEmpty()) {
-            if (op == "−") input = "-"
+            if (op == "−") input = "−"
             return
         }
         if (input.last() in "+−×÷.") input = input.dropLast(1)
@@ -143,11 +145,11 @@ class MainActivity : Activity() {
         if (input.isEmpty()) { input = "-"; return }
         val start = input.indexOfLast { it in "+−×÷" } + 1
         val part = input.substring(start)
-        input = if (part.startsWith("-")) input.removeRange(start, start + 1)
-        else input.substring(0, start) + "-" + part
+        input = if (part.startsWith("−")) input.removeRange(start, start + 1)
+        else input.substring(0, start) + "−" + part
     }
     private fun applyPercent() {
-        val match = Regex("-?\\d+(?:\\.\\d+)?$").find(input) ?: return
+        val match = Regex("−?\\d+(?:\\.\\d+)?$").find(input) ?: return
         val n = match.value.toBigDecimalOrNull() ?: return
         input = input.substring(0, match.range.first) + fmt(n.divide(BigDecimal("100"), MathContext.DECIMAL64))
     }
@@ -164,19 +166,36 @@ class MainActivity : Activity() {
     }
     private fun render() {
         exprView.text = if (justSolved) lastExpression else input.replace(".", ",")
-        val shown = if (input.isBlank()) "0" else input.replace(".", ",")
-        display.setValue(shown)
+        val shown = if (input.isBlank()) "0" else if (justSolved) input else {
+            try {
+                val preview = ExpressionParser(input).parse()
+                if (input.lastOrNull()?.isDigit() == true || input.lastOrNull() == '.') fmt(preview) else input
+            } catch (_: Exception) {
+                input.substringAfterLast('÷').substringAfterLast('×').substringAfterLast('+').substringAfterLast('−').ifBlank { "0" }
+            }
+        }
+        display.setValue(shown.replace(".", ","))
     }
     private fun fmt(v: BigDecimal): String {
         val x = v.round(MathContext(14, RoundingMode.HALF_UP)).stripTrailingZeros()
         return if (x.compareTo(BigDecimal.ZERO) == 0) "0" else x.toPlainString().take(30)
     }
-    private fun glass(radius: Int, oval: Boolean): GradientDrawable {
-        val d = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            intArrayOf(0xff242424.toInt(), 0xff101010.toInt(), 0xff050505.toInt()))
-        d.cornerRadius = if (oval) 1000f else dp(radius).toFloat()
-        d.setStroke(dp(1), 0xfff0f0f0.toInt())
-        return d
+    private fun glass(radius: Int, oval: Boolean): Drawable {
+        val outer = GradientDrawable().apply {
+            shape = if (oval) GradientDrawable.OVAL else GradientDrawable.RECTANGLE
+            cornerRadius = if (oval) 1000f else dp(radius).toFloat()
+            setColor(0xff080808.toInt())
+            setStroke(dp(1), 0xff555555.toInt())
+        }
+        val inner = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            intArrayOf(0xff303030.toInt(), 0xff151515.toInt(), 0xff070707.toInt())).apply {
+            shape = if (oval) GradientDrawable.OVAL else GradientDrawable.RECTANGLE
+            cornerRadius = if (oval) 1000f else dp(radius - 4).coerceAtLeast(8).toFloat()
+            setStroke(dp(1), 0xffeeeeee.toInt())
+        }
+        return LayerDrawable(arrayOf(outer, inner)).apply {
+            setLayerInset(1, dp(4), dp(4), dp(4), dp(4))
+        }
     }
     private fun outline(color: Int, radius: Int) = GradientDrawable().apply {
         setColor(0xff050505.toInt()); cornerRadius = dp(radius).toFloat(); setStroke(dp(1), color)
@@ -196,7 +215,7 @@ class MainActivity : Activity() {
             val w = width.toFloat(); val h = height.toFloat()
             val size = minOf(70f, h * .72f)
             offscreen.textSize = size
-            val bitmap = Bitmap.createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1), Bitmap.Config.ALPHA_8)
+            val bitmap = Bitmap.createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
             val c = Canvas(bitmap)
             c.drawText(value, w - dp(2), h * .72f, offscreen)
             val pixels = IntArray(width * height)
