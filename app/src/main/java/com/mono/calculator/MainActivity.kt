@@ -19,6 +19,7 @@ import java.math.RoundingMode
 
 class MainActivity : Activity() {
     private lateinit var exprView: TextView
+    private lateinit var exprScroll: HorizontalScrollView
     private lateinit var display: DotDisplay
     private var input = ""
     private var justSolved = false
@@ -70,9 +71,19 @@ class MainActivity : Activity() {
         })
         exprView = TextView(this).apply {
             textSize = 17f; typeface = Typeface.MONOSPACE; setTextColor(0xff999999.toInt())
-            gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL; maxLines = 1
+            gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
+            maxLines = 1
+            setHorizontallyScrolling(true)
         }
-        inner.addView(exprView, LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(15) })
+        exprScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            fillViewport = true
+            addView(exprView, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.MATCH_PARENT
+            ))
+        }
+        inner.addView(exprScroll, LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(15) })
         display = DotDisplay(this)
         inner.addView(display, LinearLayout.LayoutParams(-1, 0, 1f))
         inner.addView(TextView(this).apply {
@@ -175,6 +186,7 @@ class MainActivity : Activity() {
             }
         }
         display.setValue(shown.replace(".", ","))
+        exprScroll.post { exprScroll.fullScroll(View.FOCUS_RIGHT) }
     }
     private fun fmt(v: BigDecimal): String {
         val x = v.round(MathContext(14, RoundingMode.HALF_UP)).stripTrailingZeros()
@@ -208,6 +220,8 @@ class MainActivity : Activity() {
     private inner class DotDisplay(context: Context) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private var value = "0"
+        private var horizontalOffset = 0f
+        private var lastTouchX = 0f
 
         private val glyphs = mapOf(
             '0' to listOf("01110","10001","10011","10101","11001","10001","01110"),
@@ -225,7 +239,46 @@ class MainActivity : Activity() {
             '.' to listOf("00000","00000","00000","00000","00000","00110","00110")
         )
 
-        fun setValue(v: String) { value = v; invalidate() }
+        fun setValue(v: String) {
+            value = v
+            horizontalOffset = 0f
+            invalidate()
+        }
+
+        override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    lastTouchX = event.x
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    return true
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val dx = event.x - lastTouchX
+                    lastTouchX = event.x
+                    val count = value.length.coerceAtMost(36)
+                    val step = dp(9).coerceAtLeast(6)
+                    val contentWidth = (count * 6 - 1).coerceAtLeast(1) * step
+                    val maxScroll = (contentWidth - width).coerceAtLeast(0).toFloat()
+                    horizontalOffset = if (maxScroll > 0f) {
+                        (horizontalOffset - dx).coerceIn(0f, maxScroll)
+                    } else {
+                        (horizontalOffset - dx).coerceIn(-((width - contentWidth).coerceAtLeast(0).toFloat()), 0f)
+                    }
+                    invalidate()
+                    return true
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    performClick()
+                    return true
+                }
+            }
+            return true
+        }
+
+        override fun performClick(): Boolean {
+            super.performClick()
+            return true
+        }
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
@@ -245,13 +298,14 @@ class MainActivity : Activity() {
                 }
             }
 
-            val chars = value.takeLast(12)
+            val chars = value.takeLast(36)
             val charWidth = 5
             val gap = 1
             val totalCols = (chars.length * (charWidth + gap) - gap).coerceAtLeast(1)
             val totalWidth = totalCols * step
-            val left = (width - dp(5) - totalWidth).coerceAtLeast(0)
-            // Place the bright answer low in the panel, at the position shown in the reference.
+            val baseLeft = (width - dp(5) - totalWidth).coerceAtLeast(0).toFloat()
+            val left = baseLeft - horizontalOffset
+            // Keep the bright answer low in the panel; long values can be swiped horizontally.
             val top = (height.toFloat() * 0.70f - 3.5f * step.toFloat()).coerceIn(0f, (height - 7 * step).coerceAtLeast(0).toFloat())
 
             chars.forEachIndexed { index, ch ->
